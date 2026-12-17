@@ -82,7 +82,7 @@ class GracefulProcessUtils:
                 logger.error(ex)
                 try:
                     p.terminate()
-                except:
+                except Exception:
                     pass
 
     @staticmethod
@@ -93,7 +93,7 @@ class GracefulProcessUtils:
                 exitcode = p.exitcode
             else:
                 exitcode = p.wait(timeout=timeout_sec)
-        except:
+        except Exception:
             exitcode = None
         return exitcode
 
@@ -109,7 +109,7 @@ class GracefulProcessUtils:
             GracefulProcessUtils.wait(p, 2)
         try:
             p.terminate()
-        except:
+        except Exception:
             pass
         if not _WINDOWS:
             exitcode = GracefulProcessUtils.wait(p, 2)

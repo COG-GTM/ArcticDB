@@ -230,7 +230,7 @@ def test_iterate_version_chain_with_lib_tool(in_memory_version_store):
         if key.type in [KeyType.VERSION, KeyType.TABLE_INDEX]:
             try:
                 next_keys = lib_tool.read_to_keys(key)
-            except:
+            except Exception:
                 # Deleted index key
                 next_keys = []
         for next_key in next_keys:

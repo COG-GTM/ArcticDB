@@ -609,7 +609,7 @@ def real_s3_sts_resources_ready(factory: BaseS3StorageFixtureFactory):
             response = s3_client.list_objects_v2(Bucket=factory.default_bucket)
             logger.info(f"S3 list objects test successful: {response['ResponseMetadata']['HTTPStatusCode']}")
             return
-        except:
+        except Exception:
             logger.warning(
                 f"Assume role failed. Retrying in 1 second..."
             )  # Don't print the exception as it could contain sensitive information, e.g. user id

@@ -300,7 +300,7 @@ def xfail_azure_chars(nvs, symbol_name):
     storage_is_azure = False
     try:
         storage_is_azure = "azure" in nvs.get_backing_store()
-    except:
+    except AttributeError:
         # for v2 API
         storage_is_azure = "azure" in nvs._nvs.get_backing_store()
     if (storage_is_azure) and (contains_problem_chars(symbol_name)):

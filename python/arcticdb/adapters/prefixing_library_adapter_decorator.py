@@ -74,6 +74,6 @@ class PrefixingLibraryAdapterDecorator(ArcticLibraryAdapter if TYPE_CHECKING els
                     raise NotImplementedError(f"{type(self).__name__} needs to be updated to wrap {inner_attr}")
             try:
                 setattr(inner_attr, marker, True)
-            except:
+            except (AttributeError, TypeError):
                 pass
         return inner_attr

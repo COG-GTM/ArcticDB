@@ -328,7 +328,7 @@ def test_correct_versions_in_destination_force(
 ):
     try:
         _tmp_test_body(to_copy, existing, lib_with_gaps_and_reused_keys, version_store_factory)
-    except:
+    except Exception:
         import traceback
 
         traceback.print_exc()

@@ -1545,7 +1545,7 @@ class KnownTypeFallbackOnError(Normalizer):
     def normalize(self, item, **kwargs):
         try:
             return self._delegate.normalize(item, **kwargs)
-        except:
+        except Exception:
             log.error("First class type({}) normalization failed, falling back to generic serialization.", type(item))
             log.debug("item {}:", item)
             return self._failure_handler.normalize(item, **kwargs)
