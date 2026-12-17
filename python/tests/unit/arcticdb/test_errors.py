@@ -1,8 +1,19 @@
 import pytest
 
-from arcticdb.util.errors import *
+from arcticdb.util.errors import NormalizationError, arcticdb_raise
 import arcticdb.exceptions as ae
-from arcticdb.exceptions import *  # keep as wildcard so all_exception_types below includes everything
+from arcticdb.exceptions import (
+    ArcticException,
+    InternalException,
+    MissingDataException,
+    NoDataFoundException,
+    NoSuchVersionException,
+    NormalizationException,
+    SchemaException,
+    StorageException,
+    UnsortedDataException,
+    UserInputException,
+)
 from arcticdb_ext.exceptions import _ArcticLegacyCompatibilityException
 from tests.util.mark import SLOW_TESTS_MARK
 
@@ -18,7 +29,7 @@ specific_exception_types = [
     UserInputException,
 ]
 
-all_exception_types = [globals()[e] for e in dir(ae) if e.endswith("Exception") or e.endswith("Error")]
+all_exception_types = [getattr(ae, e) for e in dir(ae) if e.endswith("Exception") or e.endswith("Error")]
 
 
 @pytest.mark.parametrize("code,exception", test_raise_params)
