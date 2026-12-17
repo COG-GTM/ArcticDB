@@ -3,7 +3,7 @@ numpy <2
 pandas <2
 attrs
 protobuf <5
-msgpack >=0.5.0
+msgpack >=1.2.3; python_version >= "3.10"
 pyyaml
 packaging
 pyarrow

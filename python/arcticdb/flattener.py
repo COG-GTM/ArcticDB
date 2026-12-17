@@ -20,6 +20,9 @@ except ImportError:
     # Want to keep compatibility with a wide range of msgpack versions.
     DEFAULT_RECURSE_LIMIT = 511
 
+# Cap at 511: msgpack >=1.2 raised DEFAULT_RECURSE_LIMIT to 1024, exceeding Python's recursion limit on read.
+DEFAULT_RECURSE_LIMIT = min(DEFAULT_RECURSE_LIMIT, 511)
+
 from arcticdb import _msgpack_compat
 from arcticdb.log import version as log
 from arcticdb.version_store._custom_normalizers import get_custom_normalizer
