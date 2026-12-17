@@ -1,9 +1,9 @@
 # Makes sure we are able to use Numpy 1
 pandas==2.1.4
 numpy==1.24.4
-protobuf==4.25.1
+protobuf==5.29.6
 attrs==23.1.0
-msgpack==1.0.5
+msgpack==1.2.3
 prometheus_client==0.21.1
 pyyaml==6.0.1
 packaging==24.2
