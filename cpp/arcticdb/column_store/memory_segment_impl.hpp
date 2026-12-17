@@ -516,7 +516,7 @@ class SegmentInMemoryImpl {
 
     bool allow_sparse() const;
 
-    // TODO: Very slow, fix this by storing it in protobuf
+    // Note: scans segment fields rather than reading a cached protobuf flag.
     bool is_sparse() const;
 
     SegmentInMemoryImpl clone() const;

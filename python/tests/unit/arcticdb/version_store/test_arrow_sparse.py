@@ -761,10 +761,6 @@ class TestSparseArrowGroupBy:
 class TestSparseArrowResample:
     sym = "test_sparse_resample"
 
-    # TODO: Also add testing for:
-    # - Aggregating string, datetime columns
-    # - Other resampling kwargs like offset, origin
-
     @pytest.fixture(autouse=True)
     def setup(self, version_store_factory):
         self.lib = version_store_factory(segment_row_size=4)
