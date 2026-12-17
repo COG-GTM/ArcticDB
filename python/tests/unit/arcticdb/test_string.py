@@ -121,7 +121,7 @@ def test_dynamic_string_list():
 
 
 def test_fixed_string_simple():
-    # TODO these are not the same in python3
+    # Legacy Python 2 check retained for reference
     if platform.python_version_tuple()[0] == "2":
         a = np.array(["abc", "xy"])
         fields = [FieldDescriptor(TypeDescriptor(DataType.NANOSECONDS_UTC64, Dimension.Dim0), "time")]

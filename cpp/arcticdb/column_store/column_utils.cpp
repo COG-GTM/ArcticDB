@@ -37,8 +37,7 @@ py::array array_at(const SegmentInMemory& frame, std::size_t col_pos) {
                     // resolution. Yet, this has changed in Pandas 2.0 and other resolution can be used, i.e. Pandas
                     // >= 2.0 will also provides `datetime64[us]`, `datetime64[ms]` and `datetime64[s]`. See:
                     // https://pandas.pydata.org/docs/dev/whatsnew/v2.0.0.html#construction-with-datetime64-or-timedelta64-dtype-with-unsupported-resolution
-                    // TODO: for the support of Pandas>=2.0, convert any `datetime` to `datetime64[ns]` before-hand and
-                    // do not rely uniquely on the resolution-less 'M' specifier if it this doable.
+                    // Note: Pandas >= 2.0 also supports us/ms/s resolutions; normalize to datetime64[ns] here.
                     dtype = "datetime64[ns]";
                 } else {
                     dtype = fmt::format("{}{:d}", get_dtype_specifier(data_type), esize);
@@ -90,8 +89,7 @@ py::array array_at(const SegmentInMemory& frame, std::size_t col_pos) {
                 // i.e. Pandas >= 2.0 will also provides `datetime64[us]`, `datetime64[ms]` and `datetime64[s]`.
                 // See:
                 // https://pandas.pydata.org/docs/dev/whatsnew/v2.0.0.html#construction-with-datetime64-or-timedelta64-dtype-with-unsupported-resolution
-                // TODO: for the support of Pandas>=2.0, convert any `datetime` to `datetime64[ns]` before-hand and do
-                // not rely uniquely on the resolution-less 'M' specifier if it this doable.
+                // Note: Pandas >= 2.0 also supports us/ms/s resolutions; normalize to datetime64[ns] here.
                 dtype = "datetime64[ns]";
             } else {
                 dtype = fmt::format("{}{:d}", get_dtype_specifier(data_type), esize);
