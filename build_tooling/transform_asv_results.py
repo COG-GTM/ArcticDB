@@ -5,19 +5,53 @@ Use of this software is governed by the Business Source License 1.1 included in 
 
 As of the Change Date specified in that file, in accordance with the Business Source License, use of this software will be governed by the Apache License, version 2.0.
 """
+import ast
+from math import inf, nan
 import os
 import subprocess
 import sys
 
 import pandas as pd
 
-# Importing inf and nan so they can be evaluated correctly during extraction
-from numpy import inf, nan
 from arcticdb.storage_fixtures.s3 import real_s3_from_environment_variables
 import json
 from pathlib import Path
 from arcticdb import Arctic
 from argparse import ArgumentParser
+
+
+_LITERAL_CONSTANTS = {"nan": nan, "inf": inf}
+
+
+def _safe_eval_literal(value: str):
+    """Safely parse a Python literal string that may contain nan/inf values."""
+
+    def _eval_node(node):
+        if isinstance(node, ast.Constant):
+            return node.value
+        if isinstance(node, ast.Name) and node.id in _LITERAL_CONSTANTS:
+            return _LITERAL_CONSTANTS[node.id]
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+            operand = _eval_node(node.operand)
+            if isinstance(operand, (int, float)) and not isinstance(operand, bool):
+                return +operand if isinstance(node.op, ast.UAdd) else -operand
+            raise ValueError(f"Unsupported unary operand: {ast.dump(node)}")
+        if isinstance(node, ast.List):
+            return [_eval_node(elt) for elt in node.elts]
+        if isinstance(node, ast.Tuple):
+            return tuple(_eval_node(elt) for elt in node.elts)
+        if isinstance(node, ast.Set):
+            return {_eval_node(elt) for elt in node.elts}
+        if isinstance(node, ast.Dict):
+            result = {}
+            for k, v in zip(node.keys, node.values):
+                if k is None:
+                    raise ValueError(f"Unsupported dict unpacking: {ast.dump(node)}")
+                result[_eval_node(k)] = _eval_node(v)
+            return result
+        raise ValueError(f"Unsupported literal node: {ast.dump(node)}")
+
+    return _eval_node(ast.parse(value, mode="eval").body)
 
 
 def setup_machine_folder(json_data, machine_path):
@@ -47,19 +81,19 @@ def df_to_asv_json(results_df: pd.DataFrame):
         "commit_hash": new_df["commit_hash"].iloc[0],
         "env_name": new_df["env_name"].iloc[0],
         "date": new_df["date"].iloc[0],
-        "params": eval(new_df["params"].iloc[0]),
+        "params": _safe_eval_literal(new_df["params"].iloc[0]),
         "python": new_df["python"].iloc[0],
-        "requirements": eval(new_df["requirements"].iloc[0]),
-        "env_vars": eval(new_df["env_vars"].iloc[0]),
-        "result_columns": eval(new_df["result_columns"].iloc[0]),
-        "durations": eval(new_df["durations"].iloc[0]),
+        "requirements": _safe_eval_literal(new_df["requirements"].iloc[0]),
+        "env_vars": _safe_eval_literal(new_df["env_vars"].iloc[0]),
+        "result_columns": _safe_eval_literal(new_df["result_columns"].iloc[0]),
+        "durations": _safe_eval_literal(new_df["durations"].iloc[0]),
         "version": new_df["version"].iloc[0],
     }
 
     json_data = {**metadata, "results": {}}
     for _, row in new_df.iterrows():
         test_name = row["test_name"]
-        res_data = eval(row["results"])
+        res_data = _safe_eval_literal(row["results"])
 
         json_data["results"][test_name] = res_data
 
@@ -228,8 +262,8 @@ def analyze_asv_results(lib, hash):
     cache_setup_df = cache_setup_df.sort_values(by="Duration (s)", ascending=False)
 
     def extract_time(r):
-        """r looks like the "results" mentioned in the docstring above. Using eval as the results can contain nan, inf etc which json.loads cannot parse"""
-        as_list = eval(r)
+        """r looks like the "results" mentioned in the docstring above. Safely parse as the results can contain nan, inf etc which json.loads cannot parse"""
+        as_list = _safe_eval_literal(r)
         return as_list[4]
 
     benchmark_results["Duration (s)"] = benchmark_results.results.map(extract_time)
