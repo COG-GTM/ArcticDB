@@ -15,7 +15,7 @@ import math
 import sys
 import arcticdb.toolbox.query_stats as query_stats
 
-from .common import *
+from .common import generate_random_floats_dataframe
 from arcticdb.util.logger import get_logger
 
 
