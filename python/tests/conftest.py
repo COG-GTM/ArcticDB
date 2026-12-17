@@ -197,7 +197,7 @@ if platform.system() == "Linux":
         from ctypes import cdll
 
         cdll.LoadLibrary("libSegFault.so")
-    except:
+    except OSError:
         pass
 
 

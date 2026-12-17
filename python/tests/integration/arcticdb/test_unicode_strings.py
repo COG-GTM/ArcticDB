@@ -182,7 +182,7 @@ def test_recursive_normalizers_blns_in_keys(lmdb_version_store, all_recursive_me
         dict = {s: df}
         try:
             lib.write(symbol, dict, recursive_normalizers=True)
-        except:
+        except Exception:
             # We just want to check that we can read anything we can write, so just skip anything we can't write
             continue
         vit = lib.read(symbol)
