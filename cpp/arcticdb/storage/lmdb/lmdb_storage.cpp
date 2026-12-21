@@ -417,6 +417,9 @@ LmdbStorage::LmdbStorage(const LibraryPath& library_path, OpenMode mode, const C
     lib_dir_ = root_path / lib_path_str;
 
     write_mutex_ = std::make_unique<std::mutex>();
+    util::check_arg(
+            Config::SyncMode_IsValid(conf.sync_mode()), "Invalid LMDB sync mode {}", static_cast<int>(conf.sync_mode())
+    );
     sync_mode_ = conf.sync_mode();
     const unsigned int env_flags = conf.flags() | (sync_mode_ == Config::SYNC_EVERY_WRITE ? 0U : MDB_NOSYNC);
     lmdb_instance_ = std::make_shared<LmdbInstance>(LmdbInstance{::lmdb::env::create(env_flags), {}});

@@ -307,3 +307,13 @@ def test_arctic_instances_across_same_lmdb_multiprocessing(tmp_path):
             p.starmap(create_arctic_instance, [(tmp_path, i) for i in range(20)])
     finally:
         ac.delete_library("test")
+
+
+def test_lmdb_storage_rejects_unknown_sync_mode(tmp_path):
+    from arcticdb.version_store.helper import EnvironmentConfigsMap, add_lmdb_library_to_env, create_lib_from_config
+
+    cfg = EnvironmentConfigsMap()
+    cfg.env_by_id["test"].SetInParent()
+    add_lmdb_library_to_env(cfg, "lib", "test", db_dir=str(tmp_path), lmdb_config={"sync_mode": 7})
+    with pytest.raises(Exception, match="Invalid LMDB sync mode 7"):
+        create_lib_from_config(cfg, env="test", lib_name="lib")
