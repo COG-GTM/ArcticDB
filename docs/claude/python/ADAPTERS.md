@@ -163,11 +163,14 @@ ac = Arctic("azure://Container=mycontainer;AccountName=myaccount;SharedAccessSig
 lmdb://./relative/path
 lmdb:///absolute/path
 lmdb://path?map_size=10737418240  # 10GB
+lmdb://path?sync_mode=on_ref_write  # every_write (default) | on_ref_write | none
 ```
 
 ### ParsedQuery
 
-`ParsedQuery` dataclass contains: `map_size` (maximum database size in bytes).
+`ParsedQuery` dataclass contains: `map_size` (maximum database size in bytes) and `sync_mode`
+(`lmdb_storage_pb2.Config.SyncMode` value). Both are applied through `LmdbOverride` in `get_storage_override()`;
+`sync_mode` is never written to the persisted library config.
 
 ### Usage
 

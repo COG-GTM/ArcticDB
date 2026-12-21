@@ -16,6 +16,7 @@ from arcticdb.log import storage as log
 
 from arcticdb.options import LibraryOptions
 from arcticc.pb2.storage_pb2 import EnvironmentConfigsMap, LibraryConfig
+from arcticc.pb2.lmdb_storage_pb2 import Config as LmdbConfig
 from arcticdb.version_store.helper import add_lmdb_library_to_env
 from arcticdb.config import _DEFAULT_ENV
 from arcticdb.version_store._store import NativeVersionStore
@@ -32,6 +33,14 @@ def _rm_errorhandler(func, path, exc_info):
 @dataclass
 class ParsedQuery:
     map_size: Optional[int] = None
+    sync_mode: Optional[int] = None
+
+
+SYNC_MODE_OPTIONS = {
+    "every_write": LmdbConfig.SYNC_EVERY_WRITE,
+    "on_ref_write": LmdbConfig.SYNC_ON_REF_WRITE,
+    "none": LmdbConfig.SYNC_NONE,
+}
 
 
 SUFFIX_TO_SCALE = {"KB": int(1e3), "MB": int(1e6), "GB": int(1e9), "TB": int(1e12)}
@@ -90,6 +99,14 @@ def parse_query(query: str) -> ParsedQuery:
             value = parsed_query[key]
             map_size_bytes = convert_size_str_to_bytes(value)
             result["map_size"] = map_size_bytes
+        elif key == "sync_mode":
+            value = parsed_query[key]
+            if value not in SYNC_MODE_OPTIONS:
+                raise LmdbOptionsError(
+                    f"Invalid sync_mode option [{value}] in LMDB connection string. "
+                    f"Valid values are {list(SYNC_MODE_OPTIONS.keys())}."
+                )
+            result["sync_mode"] = SYNC_MODE_OPTIONS[value]
         else:
             raise ArcticDbNotYetImplemented(
                 "Support for option {key} not implemented correctly. This is a bug in "
@@ -162,6 +179,8 @@ class LMDBLibraryAdapter(ArcticLibraryAdapter):
         lmdb_override.path = self._path
         if self._query_params.map_size:
             lmdb_override.map_size = self._query_params.map_size
+        if self._query_params.sync_mode is not None:
+            lmdb_override.sync_mode = self._query_params.sync_mode
 
         storage_override = StorageOverride()
         storage_override.set_lmdb_override(lmdb_override)

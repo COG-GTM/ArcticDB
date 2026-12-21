@@ -5,6 +5,7 @@
 
 #include <arcticdb/entity/protobufs.hpp>
 #include <arcticdb/util/pb_util.hpp>
+#include <arcticdb/util/preconditions.hpp>
 
 namespace arcticdb::storage {
 
@@ -134,15 +135,27 @@ class AzureOverride {
 class LmdbOverride {
     std::string path_;
     uint64_t map_size_;
+    uint32_t sync_mode_ = arcticdb::proto::lmdb_storage::Config::SYNC_EVERY_WRITE;
 
   public:
     [[nodiscard]] std::string path() const { return path_; }
 
     [[nodiscard]] uint64_t map_size() const { return map_size_; }
 
+    [[nodiscard]] uint32_t sync_mode() const { return sync_mode_; }
+
     void set_path(std::string path) { path_ = std::move(path); }
 
     void set_map_size(uint64_t map_size) { map_size_ = map_size; }
+
+    void set_sync_mode(uint32_t sync_mode) {
+        util::check_arg(
+                arcticdb::proto::lmdb_storage::Config::SyncMode_IsValid(static_cast<int>(sync_mode)),
+                "Invalid LMDB sync mode {}",
+                sync_mode
+        );
+        sync_mode_ = sync_mode;
+    }
 
     void modify_storage_config(arcticdb::proto::storage::VariantStorage& storage, bool override_https ARCTICDB_UNUSED)
             const {
@@ -152,6 +165,7 @@ class LmdbOverride {
 
             lmdb_storage.set_path(path_);
             lmdb_storage.set_map_size(map_size_);
+            lmdb_storage.set_sync_mode(static_cast<arcticdb::proto::lmdb_storage::Config::SyncMode>(sync_mode_));
 
             util::pack_to_any(lmdb_storage, *storage.mutable_config());
         }

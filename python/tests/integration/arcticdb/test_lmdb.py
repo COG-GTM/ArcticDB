@@ -205,6 +205,49 @@ def test_map_size_bad_input(options):
     assert "Incorrect format for map_size" in str(e.value)
 
 
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        ("", None),
+        ("sync_mode=every_write", la.LmdbConfig.SYNC_EVERY_WRITE),
+        ("?sync_mode=on_ref_write", la.LmdbConfig.SYNC_ON_REF_WRITE),
+        ("sync_mode=none", la.LmdbConfig.SYNC_NONE),
+        ("map_size=1MB&sync_mode=none", la.LmdbConfig.SYNC_NONE),
+    ],
+)
+def test_sync_mode_parsing(options, expected):
+    assert la.parse_query(options).sync_mode == expected
+
+
+@pytest.mark.parametrize("options", ["sync_mode=", "sync_mode=NONE", "sync_mode=nosync", "sync_mode=1"])
+def test_sync_mode_bad_input(options):
+    with pytest.raises(LmdbOptionsError) as e:
+        la.parse_query(options)
+
+    assert "Invalid sync_mode option" in str(e.value)
+
+
+@pytest.mark.parametrize("sync_mode", ["every_write", "on_ref_write", "none"])
+def test_sync_mode_roundtrip(tmp_path, lib_name, sync_mode):
+    ac = Arctic(f"lmdb://{tmp_path}?sync_mode={sync_mode}")
+    lib = ac.create_library(lib_name)
+    dfs = {f"sym_{i}": pd.DataFrame({"a": np.arange(i * 10, (i + 1) * 10)}) for i in range(5)}
+    for sym, df in dfs.items():
+        lib.write(sym, df)
+    appended = pd.DataFrame({"a": np.arange(100, 110)}, index=pd.RangeIndex(10, 20))
+    lib.append("sym_0", appended)
+    lib.snapshot("snap")
+    lib.delete("sym_4")
+    del lib, ac
+
+    # Reopen with default durability: everything committed under the relaxed mode is visible
+    lib = Arctic(f"lmdb://{tmp_path}")[lib_name]
+    assert sorted(lib.list_symbols()) == [f"sym_{i}" for i in range(4)]
+    assert lib.list_snapshots() == {"snap": None}
+    assert_frame_equal(lib.read("sym_0").data, pd.concat([dfs["sym_0"], appended]))
+    assert_frame_equal(lib.read("sym_4", as_of="snap").data, dfs["sym_4"])
+
+
 def test_delete_library(lmdb_storage):
     ac = lmdb_storage.create_arctic()
     lib = ac.create_library("library")

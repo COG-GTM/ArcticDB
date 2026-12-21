@@ -159,6 +159,19 @@ lib = ac.create_library("mylib", library_options=LibraryOptions(
 | `cpp/arcticdb/storage/lmdb/lmdb_storage.cpp` | LMDB storage implementation |
 | `cpp/third_party/lmdbxx/` | LMDB C++ wrapper |
 
+### Durability (`sync_mode`)
+
+`LmdbStorage` commits one LMDB transaction per key, and LMDB fsyncs on every commit by default, so a write costs
+roughly one fsync per key regardless of data size. `lmdb_storage.proto` `Config.sync_mode` relaxes this:
+
+| `SyncMode` | URI value | Behaviour |
+|------------|-----------|-----------|
+| `SYNC_EVERY_WRITE` | `every_write` (default) | LMDB default: fsync on every commit |
+| `SYNC_ON_REF_WRITE` | `on_ref_write` | Env opened with `MDB_NOSYNC`; `commit_and_maybe_sync` forces `mdb_env_sync` after any write/update/remove touching a `RefKey` |
+| `SYNC_NONE` | `none` | Env opened with `MDB_NOSYNC`; flushing left to the OS |
+
+Set per `Arctic` instance through `LmdbOverride.sync_mode`; never persisted in the library config.
+
 ### Limitations
 
 - **Single process**: LMDB doesn't support multiple processes writing simultaneously

@@ -86,8 +86,9 @@ Options is a query string that specifies connection specific options as `<name>=
 | Option   | Description   |
 |----------|---------------|
 | map_size | LMDB map size (see [here](http://www.lmdb.tech/doc/group__mdb.html#gaa2506ec8dab3d969b0e609cd82e619e5)). String. Supported formats are:<br/><br>"150MB" / "20GB" / "3TB"<br/><br>The only supported units are MB / GB / TB.<br><br/>On Windows and MacOS, LMDB will materialize a file of this size, so you need to set it to a reasonable value that your system has room for, and it has a small default (order of 1GB). On Linux, this is an upper bound on the space used by LMDB and the default is large (order of 100GB). <br><br> ArcticDB creates an LMDB database per library, so the `map_size` will be per library.  |
+| sync_mode | When LMDB flushes writes to disk. String, one of:<br/><br/>`every_write` (default): fsync on every key written. Fully durable, but each `write` costs several fsyncs (one per key), so small writes are dominated by disk flush latency.<br/><br/>`on_ref_write`: skip the fsync for data, index and version keys, and flush everything once a reference key (e.g. the version reference that makes a new version visible) is written. A version is durable once the write that created it returns. If the OS crashes or the machine loses power mid-write, the in-progress write may be lost and, on file systems that reorder writes, the LMDB file can be corrupted.<br/><br/>`none`: never fsync, leave flushing to the OS. Fastest. Data survives a process crash but recent writes may be lost, and the LMDB file can be corrupted, if the OS crashes or the machine loses power.<br/><br/>This option is not persisted: it applies to the `Arctic` instance created with this connection string. |
 
-Example connection strings are `lmdb:///home/user/my_lmdb` or `lmdb:///home/user/my_lmdb?map_size=2GB`.
+Example connection strings are `lmdb:///home/user/my_lmdb`, `lmdb:///home/user/my_lmdb?map_size=2GB` or `lmdb:///home/user/my_lmdb?map_size=2GB&sync_mode=on_ref_write`.
 
 ## In-Memory
 
