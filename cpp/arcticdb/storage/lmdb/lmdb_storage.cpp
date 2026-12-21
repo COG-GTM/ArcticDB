@@ -315,7 +315,7 @@ bool LmdbStorage::do_fast_delete() {
         }
     });
 
-    dtxn.commit();
+    commit_and_maybe_sync(dtxn, true);
     return true;
 }
 
