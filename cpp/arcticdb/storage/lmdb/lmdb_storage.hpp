@@ -77,6 +77,7 @@ class LmdbStorage final : public Storage {
 
     // _internal methods assume the write mutex is already held
     void do_write_internal(KeySegmentPair& key_seg, ::lmdb::txn& txn);
+    void commit_and_maybe_sync(::lmdb::txn& txn, bool touches_ref_key);
     boost::container::small_vector<VariantKey, 1> do_remove_internal(
             std::span<VariantKey> variant_key, ::lmdb::txn& txn, RemoveOpts opts
     );
@@ -86,6 +87,8 @@ class LmdbStorage final : public Storage {
     std::filesystem::path lib_dir_;
 
     std::unique_ptr<LmdbClientWrapper> lmdb_client_;
+
+    Config::SyncMode sync_mode_ = Config::SYNC_EVERY_WRITE;
 
     // For log warning only
     // Number of times an LMDB path has been opened. See also reinit_lmdb_warning.

@@ -10,6 +10,7 @@
 #include <arcticdb/storage/lmdb/lmdb_client_impl.hpp>
 #include <arcticdb/storage/mock/lmdb_mock_client.hpp>
 
+#include <algorithm>
 #include <filesystem>
 
 #include <arcticdb/log/log.hpp>
@@ -94,6 +95,15 @@ void LmdbStorage::do_write_internal(KeySegmentPair& key_seg, ::lmdb::txn& txn) {
     }
 }
 
+void LmdbStorage::commit_and_maybe_sync(::lmdb::txn& txn, bool touches_ref_key) {
+    ARCTICDB_SUBSAMPLE(LmdbStorageCommit, 0)
+    txn.commit();
+    if (touches_ref_key && sync_mode_ == Config::SYNC_ON_REF_WRITE) {
+        ARCTICDB_SUBSAMPLE(LmdbStorageSync, 0)
+        env().sync(true);
+    }
+}
+
 std::string LmdbStorage::name() const { return fmt::format("lmdb_storage-{}", lib_dir_.string()); }
 
 void LmdbStorage::do_write(KeySegmentPair& key_seg) {
@@ -102,8 +112,7 @@ void LmdbStorage::do_write(KeySegmentPair& key_seg) {
     auto txn = ::lmdb::txn::begin(env()); // scoped abort on exception, so no partial writes
     ARCTICDB_SUBSAMPLE(LmdbStorageInTransaction, 0)
     do_write_internal(key_seg, txn);
-    ARCTICDB_SUBSAMPLE(LmdbStorageCommit, 0)
-    txn.commit();
+    commit_and_maybe_sync(txn, std::holds_alternative<RefKey>(key_seg.variant_key()));
 }
 
 void LmdbStorage::do_update(KeySegmentPair& key_seg, UpdateOpts opts) {
@@ -125,8 +134,7 @@ void LmdbStorage::do_update(KeySegmentPair& key_seg, UpdateOpts opts) {
         throw KeyNotFoundException(failed_deletes, err_message);
     }
     do_write_internal(key_seg, txn);
-    ARCTICDB_SUBSAMPLE(LmdbStorageCommit, 0)
-    txn.commit();
+    commit_and_maybe_sync(txn, std::holds_alternative<RefKey>(key_seg.variant_key()));
 }
 
 KeySegmentPair LmdbStorage::do_read(VariantKey&& variant_key, ReadKeyOpts) {
@@ -266,8 +274,7 @@ void LmdbStorage::do_remove(VariantKey&& variant_key, RemoveOpts opts) {
     ARCTICDB_SUBSAMPLE(LmdbStorageInTransaction, 0)
     std::array<VariantKey, 1> arr{std::move(variant_key)};
     auto failed_deletes = do_remove_internal(std::span{arr}, txn, opts);
-    ARCTICDB_SUBSAMPLE(LmdbStorageCommit, 0)
-    txn.commit();
+    commit_and_maybe_sync(txn, std::holds_alternative<RefKey>(arr[0]));
 
     if (!failed_deletes.empty())
         throw KeyNotFoundException(failed_deletes);
@@ -279,8 +286,9 @@ void LmdbStorage::do_remove(std::span<VariantKey> variant_keys, RemoveOpts opts)
     auto txn = ::lmdb::txn::begin(env());
     ARCTICDB_SUBSAMPLE(LmdbStorageInTransaction, 0)
     auto failed_deletes = do_remove_internal(variant_keys, txn, opts);
-    ARCTICDB_SUBSAMPLE(LmdbStorageCommit, 0)
-    txn.commit();
+    commit_and_maybe_sync(txn, std::ranges::any_of(variant_keys, [](const VariantKey& k) {
+                              return std::holds_alternative<RefKey>(k);
+                          }));
 
     if (!failed_deletes.empty())
         throw KeyNotFoundException(failed_deletes);
@@ -307,7 +315,7 @@ bool LmdbStorage::do_fast_delete() {
         }
     });
 
-    dtxn.commit();
+    commit_and_maybe_sync(dtxn, true);
     return true;
 }
 
@@ -409,7 +417,12 @@ LmdbStorage::LmdbStorage(const LibraryPath& library_path, OpenMode mode, const C
     lib_dir_ = root_path / lib_path_str;
 
     write_mutex_ = std::make_unique<std::mutex>();
-    lmdb_instance_ = std::make_shared<LmdbInstance>(LmdbInstance{::lmdb::env::create(conf.flags()), {}});
+    util::check_arg(
+            Config::SyncMode_IsValid(conf.sync_mode()), "Invalid LMDB sync mode {}", static_cast<int>(conf.sync_mode())
+    );
+    sync_mode_ = conf.sync_mode();
+    const unsigned int env_flags = conf.flags() | (sync_mode_ == Config::SYNC_EVERY_WRITE ? 0U : MDB_NOSYNC);
+    lmdb_instance_ = std::make_shared<LmdbInstance>(LmdbInstance{::lmdb::env::create(env_flags), {}});
 
     warn_if_lmdb_already_open();
 
@@ -495,6 +508,7 @@ LmdbStorage::LmdbStorage(LmdbStorage&& other) noexcept :
     lib_dir_(std::move(other.lib_dir_)) {
     other.lib_dir_ = "";
     lmdb_client_ = std::move(other.lmdb_client_);
+    sync_mode_ = other.sync_mode_;
 }
 
 LmdbStorage::~LmdbStorage() {

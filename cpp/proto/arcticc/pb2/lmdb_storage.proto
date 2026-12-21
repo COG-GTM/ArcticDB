@@ -14,12 +14,20 @@ message Config {
         DEFAULT = 0;
     }
 
+    // When LMDB flushes committed transactions to disk.
+    enum SyncMode {
+        SYNC_EVERY_WRITE = 0; // fsync on every commit, i.e. once per key written (LMDB default)
+        SYNC_ON_REF_WRITE = 1; // MDB_NOSYNC, plus a forced env sync after each commit touching a reference key
+        SYNC_NONE = 2; // MDB_NOSYNC, leave flushing to the OS
+    }
+
     string path = 1; // The directory in which the database files reside. This directory must already exist and be writable.
     uint32 flags = 2; // MDB default is also 0
     uint64 map_size = 3;
     uint32 max_dbs = 4;
     uint32 max_readers = 5;
     bool use_mock_storage_for_testing = 6;
+    SyncMode sync_mode = 7;
 
     bool recreate_if_exists = 100; // defaults to false, useful for unit test or dev mode
 }
